@@ -36,7 +36,7 @@ One repository, three packages that share the same TV code:
 
 - A Samsung Frame TV from 2018 or later that uses token pairing. Built for the 2022 LS03B; Art Mode on 2022+
   models needs firmware 1622 or newer.
-- Node.js 22.12+, 24 or 26
+- Node.js 22.12+, 24 or 26 (not needed for the Claude Desktop extension, which uses the one built into Claude)
 - For the plugin: Homebridge 1.8+ (2.x recommended)
 - The TV on a fixed IP address (reserve one on your router)
 
@@ -58,6 +58,8 @@ git clone https://github.com/swiftj/swiftframe.git
 cd swiftframe
 npm install
 npm run pack        # writes homebridge-swiftframe-<version>.tgz and swiftframe-mcp-<version>.tgz
+npm run mcpb        # writes swiftframe-<version>.mcpb, the Claude Desktop extension
+npm run mcpb:install   # the same, then opens it in Claude Desktop to install
 ```
 
 Copy the `homebridge-swiftframe` tarball to the Homebridge machine and install it where your other plugins live.
@@ -125,7 +127,11 @@ For Claude Code:
 claude mcp add swiftframe --env SWIFTFRAME_HOST=192.168.1.50 -- npx -y swiftframe-mcp
 ```
 
-For Claude Desktop, add to `claude_desktop_config.json`:
+For Claude Desktop, install the extension: download `swiftframe-<version>.mcpb` from the
+[latest release](https://github.com/swiftj/swiftframe/releases/latest) and double-click it (or build it yourself with
+`npm run mcpb:install`). Claude asks for the TV's IP address and the folders uploads may come from.
+
+Or, without the extension, add to `claude_desktop_config.json`:
 
 ```json
 {

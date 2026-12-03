@@ -1,11 +1,10 @@
 #!/usr/bin/env node
-import { homedir } from 'node:os';
-import { delimiter, join } from 'node:path';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { FileTokenStore, FrameTV, type Logger } from 'swiftframe-core';
+import { readConfig } from './config.js';
 import { createServer } from './server.js';
 
-const host = process.env.SWIFTFRAME_HOST?.trim();
+const { host, mac, clientName, tokenFile, uploadDirs, verbose } = readConfig(process.env, process.argv.slice(2));
 
 if (!host) {
   console.error('swiftframe-mcp: set SWIFTFRAME_HOST to the IP address of your TV.');
@@ -13,7 +12,6 @@ if (!host) {
 }
 
 // stdout carries the MCP protocol, so all logging goes to stderr.
-const verbose = process.env.SWIFTFRAME_DEBUG === '1';
 const logger: Logger = {
   debug: (message) => verbose && console.error(`[debug] ${message}`),
   info: (message) => console.error(`[info] ${message}`),
@@ -21,20 +19,7 @@ const logger: Logger = {
   error: (message) => console.error(`[error] ${message}`),
 };
 
-const tokenFile =
-  process.env.SWIFTFRAME_TOKEN_FILE?.trim() || join(homedir(), '.swiftframe', `${host.replace(/[^a-zA-Z0-9.-]/g, '_')}.token`);
-
-const tv = new FrameTV({
-  host,
-  mac: process.env.SWIFTFRAME_MAC?.trim() || undefined,
-  clientName: process.env.SWIFTFRAME_CLIENT_NAME?.trim() || 'Claude',
-  tokenStore: new FileTokenStore(tokenFile),
-  logger,
-});
-
-const uploadDirs = process.env.SWIFTFRAME_UPLOAD_DIRS?.split(delimiter)
-  .map((dir) => dir.trim())
-  .filter(Boolean);
+const tv = new FrameTV({ host, mac, clientName, tokenStore: new FileTokenStore(tokenFile), logger });
 
 const server = createServer(tv, { uploadDirs });
 

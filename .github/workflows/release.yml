@@ -1,5 +1,6 @@
 name: Release
-# Publishing a GitHub Release (tag vX.Y.Z) publishes all three packages to npm.
+# Publishing a GitHub Release (tag vX.Y.Z) publishes all three packages to npm and attaches the
+# Claude Desktop extension (swiftframe-X.Y.Z.mcpb) to the release.
 on:
   release:
     types: [published]
@@ -30,3 +31,20 @@ jobs:
       - run: npm publish --workspaces
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+  extension:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to attach the extension to the release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run mcpb
+      - run: gh release upload "$TAG" swiftframe-*.mcpb --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}

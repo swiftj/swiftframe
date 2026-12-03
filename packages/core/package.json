@@ -1,6 +1,6 @@
 {
   "name": "swiftframe-core",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Local-network client for Samsung Frame TVs: power, remote keys, Art Mode and artwork management",
   "license": "MIT",
   "type": "module",
