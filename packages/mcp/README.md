@@ -11,7 +11,8 @@ Ask for things like "put the TV in Art Mode", "upload the photos in my Frame fol
 ## Requirements
 
 - A Samsung Frame TV from 2018 or later. Art Mode on 2022 and newer models needs TV firmware 1622 or newer.
-- Node.js 22.12+, 24 or 26 on a computer on the same network as the TV
+- A computer on the same network as the TV, with Node.js 22.12+, 24 or 26. The Claude Desktop extension needs no
+  Node.js install; it uses the one built into Claude Desktop.
 - The TV's IP address (reserve a fixed one on your router)
 
 ## Set up
@@ -22,7 +23,13 @@ Ask for things like "put the TV in Art Mode", "upload the photos in my Frame fol
 claude mcp add swiftframe --env SWIFTFRAME_HOST=192.168.1.50 -- npx -y swiftframe-mcp
 ```
 
-**Claude Desktop**: add to `claude_desktop_config.json`, then restart Claude:
+**Claude Desktop (extension)**: download `swiftframe-<version>.mcpb` from the
+[latest release](https://github.com/swiftj/swiftframe/releases/latest) and double-click it, or open it from
+Settings > Extensions > Advanced settings > Install Extension. Claude asks for the TV's IP address and, optionally,
+the folders uploads may come from. Nothing else needs installing: the extension runs on the Node.js built into
+Claude Desktop.
+
+**Claude Desktop (manual)**: or add to `claude_desktop_config.json`, then restart Claude:
 
 ```json
 {
@@ -52,6 +59,22 @@ The first command that needs it makes the TV show an Allow prompt for **Claude**
 | `SWIFTFRAME_CLIENT_NAME` | Name on the TV's pairing prompt. Default `Claude` |
 | `SWIFTFRAME_DEBUG` | Set to `1` for protocol logging on stderr |
 
+Upload folders can also be given as arguments: `swiftframe-mcp --upload-dir /one /two`.
+
+The Claude Desktop extension is configured from its settings screen (Settings > Extensions > SwiftFrame > Configure)
+instead:
+
+| Extension setting | Same as |
+| --- | --- |
+| TV IP address (required) | `SWIFTFRAME_HOST` |
+| Upload folders | `SWIFTFRAME_UPLOAD_DIRS` |
+| TV MAC address | `SWIFTFRAME_MAC` |
+| Name on the TV's pairing prompt | `SWIFTFRAME_CLIENT_NAME` |
+| Protocol logging | `SWIFTFRAME_DEBUG` |
+
+The extension keeps its pairing token in the default place, so it shares a pairing with `npx swiftframe-mcp` on the
+same computer.
+
 ## Tools
 
 | Tool | What it does |
@@ -78,6 +101,24 @@ A known fault on Frame TVs leaves the screen showing art while the service that 
 `frame_status` reports it. `frame_art_mode` keeps working by pressing the power key, with the state assumed; the
 artwork, brightness and slideshow tools return an explanation. The service returns after about 30 seconds without
 mains power.
+
+## Building the Claude Desktop extension
+
+From a clone of the [repository](https://github.com/swiftj/swiftframe):
+
+```sh
+npm install
+npm run mcpb            # writes swiftframe-<version>.mcpb
+npm run mcpb:install    # the same, then opens it in Claude Desktop to install
+```
+
+The extension is described by [`manifest.json`](manifest.json); its version is filled in from `package.json` when it
+is built. Every tool the server offers must be listed there, and a test fails if the two drift apart. The icon is
+drawn in `icon.svg`; after editing it, regenerate `icon.png` with ImageMagick:
+
+```sh
+magick -background none -density 144 icon.svg -resize 512x512 -depth 8 -strip PNG32:icon.png
+```
 
 ## Safety
 

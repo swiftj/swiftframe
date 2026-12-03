@@ -1,0 +1,97 @@
+{
+  "manifest_version": "0.3",
+  "name": "swiftframe",
+  "display_name": "SwiftFrame",
+  "version": "0.0.0",
+  "description": "Control a Samsung Frame TV on your network and manage its artwork",
+  "long_description": "Lets Claude control a Samsung Frame TV over your local network: power, Art Mode, remote keys, apps and volume, plus uploading, showing, favouriting and deleting artwork, art brightness, mattes and the slideshow.\n\nThe first command that needs it makes the TV show an Allow prompt for Claude. Accept it with the remote once.\n\nNot affiliated with or endorsed by Samsung.",
+  "author": {
+    "name": "swiftj",
+    "url": "https://github.com/swiftj"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/swiftj/swiftframe.git"
+  },
+  "homepage": "https://github.com/swiftj/swiftframe#readme",
+  "documentation": "https://github.com/swiftj/swiftframe/tree/main/packages/mcp#readme",
+  "support": "https://github.com/swiftj/swiftframe/issues",
+  "icon": "icon.png",
+  "license": "MIT",
+  "keywords": ["samsung", "frame", "tv", "art mode", "tizen", "smart home"],
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/index.mjs", "--upload-dir", "${user_config.upload_dirs}"],
+      "env": {
+        "SWIFTFRAME_HOST": "${user_config.host}",
+        "SWIFTFRAME_MAC": "${user_config.mac}",
+        "SWIFTFRAME_CLIENT_NAME": "${user_config.client_name}",
+        "SWIFTFRAME_DEBUG": "${user_config.debug}"
+      }
+    }
+  },
+  "user_config": {
+    "host": {
+      "type": "string",
+      "title": "TV IP address",
+      "description": "The Frame TV's address on your network, for example 192.168.1.50. Reserve a fixed one on your router.",
+      "required": true
+    },
+    "upload_dirs": {
+      "type": "directory",
+      "title": "Upload folders",
+      "description": "Folders Claude may upload images from. Leave empty to allow any folder.",
+      "multiple": true,
+      "required": false
+    },
+    "mac": {
+      "type": "string",
+      "title": "TV MAC address",
+      "description": "Lets Claude wake the TV when it is fully off, for example AA:BB:CC:DD:EE:FF.",
+      "required": false
+    },
+    "client_name": {
+      "type": "string",
+      "title": "Name on the TV's pairing prompt",
+      "description": "The name the TV shows when it asks you to allow the connection.",
+      "default": "Claude",
+      "required": false
+    },
+    "debug": {
+      "type": "boolean",
+      "title": "Protocol logging",
+      "description": "Write the messages exchanged with the TV to the extension's log.",
+      "default": false,
+      "required": false
+    }
+  },
+  "tools": [
+    { "name": "frame_status", "description": "On, art, standby or off, plus model and firmware" },
+    { "name": "frame_pair", "description": "Pair with the TV" },
+    { "name": "frame_power", "description": "Turn the TV on or fully off" },
+    { "name": "frame_art_mode", "description": "Switch Art Mode on or off" },
+    { "name": "frame_send_keys", "description": "Press remote keys" },
+    { "name": "frame_launch_app", "description": "Open an app by Tizen app id" },
+    { "name": "frame_volume", "description": "Read or change volume and mute" },
+    { "name": "frame_list_art", "description": "List the artwork on the TV" },
+    { "name": "frame_current_art", "description": "See which artwork is selected" },
+    { "name": "frame_show_art", "description": "Display an artwork" },
+    { "name": "frame_upload_art", "description": "Upload a JPEG or PNG and optionally display it" },
+    { "name": "frame_delete_art", "description": "Permanently delete uploaded artwork" },
+    { "name": "frame_favorite_art", "description": "Mark or unmark artwork as a favourite" },
+    { "name": "frame_art_thumbnail", "description": "Preview an artwork" },
+    { "name": "frame_art_settings", "description": "Read or change art brightness and colour tone" },
+    { "name": "frame_slideshow", "description": "Read or set automatic rotation" },
+    { "name": "frame_list_mattes", "description": "List the available mattes" },
+    { "name": "frame_set_matte", "description": "Change an artwork's matte" }
+  ],
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"],
+    "runtimes": {
+      "node": ">=22.12.0"
+    }
+  }
+}

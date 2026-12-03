@@ -1,6 +1,6 @@
 {
   "name": "swiftframe",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
   "description": "Samsung Frame TV control: shared TypeScript core, Homebridge plugin, and MCP server",
   "license": "MIT",
@@ -17,9 +17,12 @@
     "test": "vitest run",
     "check": "npm run typecheck && npm test && npm run build",
     "pack": "npm run build && npm pack -w homebridge-swiftframe -w swiftframe-mcp --pack-destination .",
-    "set-version": "npm version --workspaces --include-workspace-root --no-git-tag-version"
+    "set-version": "npm version --workspaces --include-workspace-root --no-git-tag-version",
+    "mcpb": "node scripts/mcpb.mjs",
+    "mcpb:install": "node scripts/mcpb.mjs --install"
   },
   "devDependencies": {
+    "@anthropic-ai/mcpb": "^2.1.2",
     "@types/node": "^22.10.0",
     "@types/ws": "^8.18.2",
     "esbuild": "^0.28.2",
