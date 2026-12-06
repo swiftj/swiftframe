@@ -237,6 +237,11 @@ export class MockTv {
         reply({ event: 'artmode_status', value: this.artMode ? 'on' : 'off' });
         break;
       case 'set_artmode_status':
+        // A real Frame stays silent when asked for the mode it is already in.
+        if ((request.value === 'on') === this.artMode) {
+          break;
+        }
+
         this.artMode = request.value === 'on';
         reply({ event: 'artmode_status', value: request.value });
         this.pushArt({ event: 'art_mode_changed', status: request.value });

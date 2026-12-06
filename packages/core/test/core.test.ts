@@ -323,6 +323,30 @@ describe('FrameTV', () => {
     expect(tv.artMode).toBe(true);
   });
 
+  it('does not ask for the mode the TV is already in, which a Frame never answers', async () => {
+    const frame = frameTv({ transport: { ...tv.transport, readyFallbackMs: 60, artResponseTimeoutMs: 100 } });
+    tv.artMode = true;
+
+    await frame.setArtMode(true);
+
+    expect(tv.artRequests).not.toContain('set_artmode_status');
+    expect(frame.state.status).toBe('art');
+  });
+
+  it('succeeds when the TV wakes straight into the requested mode', async () => {
+    const frame = frameTv({ transport: { ...tv.transport, readyFallbackMs: 60, artResponseTimeoutMs: 100 } });
+    tv.powerState = 'standby';
+    tv.artMode = true;
+
+    const done = frame.setArtMode(true);
+    await until(() => tv.keys.some((entry) => entry.key === 'KEY_POWER'));
+    tv.powerState = 'on';
+    await done;
+
+    expect(tv.artRequests).not.toContain('set_artmode_status');
+    expect(frame.state.status).toBe('art');
+  });
+
   it('keeps asking for Art Mode while the art service starts up after a wake', async () => {
     const frame = frameTv({ transport: { ...tv.transport, readyFallbackMs: 60, artResponseTimeoutMs: 100 } });
     tv.powerState = 'standby';
