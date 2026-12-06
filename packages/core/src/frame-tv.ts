@@ -49,6 +49,8 @@ export interface FrameTVOptions {
 const INFO_CACHE_MS = 2_000;
 const ART_RETRY_PAUSE_MS = 1_000;
 
+const isUnanswered = (error: unknown): boolean => error instanceof RequestTimeoutError || error instanceof ArtServiceUnavailableError;
+
 /**
  * One Samsung Frame TV on the local network.
  *
@@ -382,21 +384,40 @@ export class FrameTV extends EventEmitter {
   }
 
   /**
-   * Send the Art Mode request. Straight after a wake the TV's screen is on but its art service is
-   * not answering yet, and the TV would stay in whichever mode it woke into. So after a wake,
-   * unanswered requests are repeated until the service answers or `artReadyTimeoutMs` runs out.
+   * Put the TV in the requested mode.
+   *
+   * A Frame does not answer `set_artmode_status` for the mode it is already in, which is the usual
+   * case after a wake because it wakes into the mode it was last showing. So the mode is read first
+   * and the request is only sent when it differs, and an unanswered request still counts as done if
+   * a read then shows the requested mode.
+   *
+   * Straight after a wake the screen is on before the art service answers anything, so then the
+   * whole exchange is repeated until the service answers or `artReadyTimeoutMs` runs out.
    */
   private async sendArtMode(on: boolean, justWoke: boolean): Promise<void> {
     const deadline = justWoke ? Date.now() + (this.options.artReadyTimeoutMs ?? 30_000) : 0;
 
     for (;;) {
+      const before = await this.readArtMode();
+
+      if (before === on) {
+        return;
+      }
+
       try {
         await this.art.setArtMode(on);
         return;
       } catch (error) {
-        const unanswered = error instanceof RequestTimeoutError || error instanceof ArtServiceUnavailableError;
+        if (!isUnanswered(error)) {
+          throw error;
+        }
 
-        if (!unanswered || Date.now() >= deadline) {
+        // Only worth asking again if the service answered the first read; otherwise it is simply silent.
+        if (before !== null && (await this.readArtMode()) === on) {
+          return;
+        }
+
+        if (Date.now() >= deadline) {
           throw error;
         }
 
@@ -406,6 +427,19 @@ export class FrameTV extends EventEmitter {
         this.art.resetAvailability();
         await sleep(ART_RETRY_PAUSE_MS);
       }
+    }
+  }
+
+  /** The mode the TV reports, or null if the art service did not answer. Other failures are thrown. */
+  private async readArtMode(): Promise<boolean | null> {
+    try {
+      return await this.art.getArtMode();
+    } catch (error) {
+      if (isUnanswered(error)) {
+        return null;
+      }
+
+      throw error;
     }
   }
 
