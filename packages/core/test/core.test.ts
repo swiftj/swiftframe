@@ -323,6 +323,51 @@ describe('FrameTV', () => {
     expect(tv.artMode).toBe(true);
   });
 
+  it('keeps asking for Art Mode while the art service starts up after a wake', async () => {
+    const frame = frameTv({ transport: { ...tv.transport, readyFallbackMs: 60, artResponseTimeoutMs: 100 } });
+    tv.powerState = 'standby';
+
+    const done = frame.setArtMode(true);
+    await until(() => tv.keys.some((entry) => entry.key === 'KEY_POWER'));
+
+    // The screen is on, but the art service takes a moment longer to start answering.
+    tv.artSilent = true;
+    tv.powerState = 'on';
+    await until(() => tv.artRequests.includes('set_artmode_status'));
+    expect(tv.artMode).toBe(false);
+    tv.artSilent = false;
+    await done;
+
+    expect(tv.artMode).toBe(true);
+    expect(frame.state.status).toBe('art');
+    expect(tv.artRequests.filter((request) => request === 'set_artmode_status').length).toBeGreaterThan(1);
+  });
+
+  it('gives up with the timeout if the art service never answers after a wake', async () => {
+    const frame = frameTv({
+      artReadyTimeoutMs: 300,
+      transport: { ...tv.transport, readyFallbackMs: 60, artResponseTimeoutMs: 100 },
+    });
+    tv.powerState = 'standby';
+
+    const done = frame.setArtMode(true);
+    const failed = expect(done).rejects.toBeInstanceOf(RequestTimeoutError);
+    await until(() => tv.keys.some((entry) => entry.key === 'KEY_POWER'));
+    tv.artSilent = true;
+    tv.powerState = 'on';
+
+    await failed;
+    expect(tv.artMode).toBe(false);
+  });
+
+  it('does not repeat an unanswered Art Mode request when the TV was already on', async () => {
+    const frame = frameTv({ transport: { ...tv.transport, readyFallbackMs: 60, artResponseTimeoutMs: 100 } });
+    tv.artSilent = true;
+
+    await expect(frame.setArtMode(true)).rejects.toBeInstanceOf(RequestTimeoutError);
+    expect(tv.artRequests.filter((request) => request === 'set_artmode_status')).toHaveLength(1);
+  });
+
   it('long-presses power to turn a Frame fully off', async () => {
     const frame = frameTv({ powerOffHoldMs: 30 });
 
