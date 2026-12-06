@@ -1,6 +1,13 @@
 import { EventEmitter } from 'node:events';
 import { ArtClient } from './art.js';
-import { ArtHostUnavailableError, ConnectionError, InvalidArgumentError, NotAFrameError } from './errors.js';
+import {
+  ArtHostUnavailableError,
+  ArtServiceUnavailableError,
+  ConnectionError,
+  InvalidArgumentError,
+  NotAFrameError,
+  RequestTimeoutError,
+} from './errors.js';
 import { RemoteClient } from './remote.js';
 import { getDeviceInfo } from './rest.js';
 import { MemoryTokenStore } from './token-store.js';
@@ -23,11 +30,24 @@ export interface FrameTVOptions {
   wake?: WakeOptions;
   /** How long to hold the power key for a full power-off on a Frame. */
   powerOffHoldMs?: number;
+  /**
+   * How long to keep asking for Art Mode after waking the TV. The screen comes on several seconds
+   * before the art service starts answering, so the first requests after a wake go unanswered.
+   */
+  artReadyTimeoutMs?: number;
   /** Overrides for testing against something other than a real TV. */
-  transport?: { restPort?: number; wsPort?: number; upnpPort?: number; secure?: boolean; readyFallbackMs?: number };
+  transport?: {
+    restPort?: number;
+    wsPort?: number;
+    upnpPort?: number;
+    secure?: boolean;
+    readyFallbackMs?: number;
+    artResponseTimeoutMs?: number;
+  };
 }
 
 const INFO_CACHE_MS = 2_000;
+const ART_RETRY_PAUSE_MS = 1_000;
 
 /**
  * One Samsung Frame TV on the local network.
@@ -75,7 +95,7 @@ export class FrameTV extends EventEmitter {
     };
 
     this.remote = new RemoteClient(channel);
-    this.art = new ArtClient(channel);
+    this.art = new ArtClient({ ...channel, responseTimeoutMs: options.transport?.artResponseTimeoutMs });
     this.volume = new VolumeClient(options.host, { port: options.transport?.upnpPort });
 
     this.art.on('artMode', (on: boolean) => this.applyArtMode(on));
@@ -269,12 +289,15 @@ export class FrameTV extends EventEmitter {
 
   // --- Power --------------------------------------------------------------------------------
 
-  /** Bring the screen on from standby or fully off. Leaves Art Mode alone if the TV wakes into it. */
-  private async wakeScreen(): Promise<void> {
+  /**
+   * Bring the screen on from standby or fully off. Leaves Art Mode alone if the TV wakes into it.
+   * Resolves true if the screen had to be woken, false if it was already on.
+   */
+  private async wakeScreen(): Promise<boolean> {
     const state = await this.refresh();
 
     if (state.status === 'on' || state.status === 'art') {
-      return;
+      return false;
     }
 
     if (state.status === 'standby') {
@@ -294,6 +317,8 @@ export class FrameTV extends EventEmitter {
     if (!(await this.waitFor(['on', 'art'], 20_000))) {
       throw new ConnectionError('The TV did not turn on. Check that it is connected to the network and that the MAC address is correct.');
     }
+
+    return true;
   }
 
   /** Turn on to regular TV. If the TV is in Art Mode, leaves Art Mode. */
@@ -335,10 +360,10 @@ export class FrameTV extends EventEmitter {
   /** Switch Art Mode on or off, waking the TV first if needed. */
   public async setArtMode(on: boolean): Promise<void> {
     await this.requireFrame();
-    await this.wakeScreen();
+    const justWoke = await this.wakeScreen();
 
     try {
-      await this.art.setArtMode(on);
+      await this.sendArtMode(on, justWoke);
       this.noteArtService(true);
     } catch (error) {
       if (!(error instanceof ArtHostUnavailableError)) {
@@ -354,6 +379,34 @@ export class FrameTV extends EventEmitter {
     }
 
     this.applyArtMode(on);
+  }
+
+  /**
+   * Send the Art Mode request. Straight after a wake the TV's screen is on but its art service is
+   * not answering yet, and the TV would stay in whichever mode it woke into. So after a wake,
+   * unanswered requests are repeated until the service answers or `artReadyTimeoutMs` runs out.
+   */
+  private async sendArtMode(on: boolean, justWoke: boolean): Promise<void> {
+    const deadline = justWoke ? Date.now() + (this.options.artReadyTimeoutMs ?? 30_000) : 0;
+
+    for (;;) {
+      try {
+        await this.art.setArtMode(on);
+        return;
+      } catch (error) {
+        const unanswered = error instanceof RequestTimeoutError || error instanceof ArtServiceUnavailableError;
+
+        if (!unanswered || Date.now() >= deadline) {
+          throw error;
+        }
+
+        this.log.debug(`The art service is not answering yet after the wake; asking again: ${errorMessage(error)}`);
+
+        // Silence while the TV starts up says nothing about the service's health, so do not let it trip the back-off.
+        this.art.resetAvailability();
+        await sleep(ART_RETRY_PAUSE_MS);
+      }
+    }
   }
 
   /**
